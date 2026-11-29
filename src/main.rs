@@ -8,6 +8,7 @@ mod process;
 mod utils;
 mod openlr2;
 mod difficulty_table;
+mod course;
 
 use slint::{CloseRequestResponse, Model, ModelRc, VecModel, run_event_loop};
 use std::{path::PathBuf, rc::Rc, sync::{Arc, Mutex}};
@@ -178,6 +179,55 @@ fn setup_callbacks(
             paths.push(folder_to_add.as_os_str().to_os_string().into_string().unwrap() + "\\"); // Doesn't actually matter but for consistency with the original launcher
             let paths_slint = utils::jukebox_paths_to_slint_arr(&Some(paths)).unwrap();
             app_globals.set_jukebox_paths(paths_slint);
+        }
+    });
+
+    app.on_jukebox_add_course({
+        let app_weak = app.as_weak();
+
+        move || {
+            let app = app_weak.unwrap();
+            let app_globals = app.global::<ApplicationGlobal>();
+
+            let files = match rfd::FileDialog::new()
+                .add_filter("LR2 course", &["lr2crs"])
+                .set_title("Add course file(s)...")
+                .pick_files()
+            {
+                Some(files) if !files.is_empty() => files,
+                _ => return,
+            };
+
+            let lr2_path: PathBuf = app_globals.get_lr2_path().to_string().into();
+            let game_dir = lr2_path
+                .parent()
+                .map(PathBuf::from)
+                .unwrap_or(lr2_path);
+
+            match course::import_lr2crs_files(&game_dir, &files) {
+                Ok(summary) => {
+                    let mut status = format!("Added {}", summary.added);
+                    if summary.skipped > 0 {
+                        status.push_str(&format!(" · skipped {}", summary.skipped));
+                    }
+                    if summary.unknown_type > 0 {
+                        status.push_str(&format!(" · unknown {}", summary.unknown_type));
+                    }
+                    if !summary.errors.is_empty() {
+                        status.push_str(&format!(" · {} errors", summary.errors.len()));
+                    }
+                    app_globals.set_jukebox_course_status(status.into());
+                }
+                Err(e) => {
+                    app_globals.set_jukebox_course_status("Import failed".into());
+                    rfd::MessageDialog::new()
+                        .set_buttons(rfd::MessageButtons::Ok)
+                        .set_level(rfd::MessageLevel::Error)
+                        .set_title(app_globals.get_window_title())
+                        .set_description(format!("{e:#}"))
+                        .show();
+                }
+            }
         }
     });
 

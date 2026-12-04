@@ -14,17 +14,26 @@ export component JukeboxPage inherits Page {
     title: @tr("Jukebox");
     
     callback jukebox_add();
+    callback jukebox_add_course();
     callback jukebox_del(selected-item: int);
 
     GroupBox {
         VerticalBox {
             HorizontalLayout {
-            StyledText {
+            Text {
+                text: ApplicationGlobal.jukebox_course_status;
                 vertical-alignment: center;
                 //text: @markdown("*\{@tr("Drag and drop folders to add BMS paths.")}*");
+                horizontal-stretch: 1;
+                wrap: no-wrap;
+                overflow: elide;
             }
             HorizontalBox {
                 alignment: end;
+                Button {
+                    text: "Add Course";
+                    clicked => {root.jukebox_add_course()};
+                }
                 Button {
                     text: "Add";
                     clicked => {root.jukebox_add()};
